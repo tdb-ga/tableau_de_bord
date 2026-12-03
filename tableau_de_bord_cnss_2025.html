@@ -182,6 +182,14 @@ td:first-child{text-align:left;font-weight:600}
 .taux-warn{color:#92400E;font-weight:800}
 .progress-bar{height:8px;background:var(--brd);border-radius:4px;overflow:hidden;margin-top:3px;min-width:80px}
 .progress-fill{height:100%;border-radius:4px}
+/* Tableaux Recouvrement : chiffres sur une seule ligne, alignés à droite, taux centré */
+#tEnc th,#tEnc td,#tArriere th,#tArriere td{white-space:nowrap}
+#tEnc td{font-variant-numeric:tabular-nums;vertical-align:middle}
+#tEnc th.tx,#tEnc td.tx{text-align:center;min-width:95px}
+#tEnc td.tx .progress-bar{width:72px;min-width:72px;margin:3px auto 0}
+#tEnc th,#tEnc td{padding-left:8px;padding-right:8px}
+.tw-wide{width:calc(100vw - 40px);max-width:calc(100vw - 40px);margin-left:calc(50% - 50vw + 20px)}
+@media(max-width:900px){.tw-wide{width:100%;max-width:100%;margin-left:0}}
 
 .tst{position:fixed;bottom:24px;right:24px;background:linear-gradient(135deg,#14532D,#15803D);color:#fff;padding:10px 16px;border-radius:9px;font-weight:700;font-size:12px;box-shadow:0 6px 24px rgba(21,128,61,.4);z-index:9999;transform:translateY(80px);opacity:0;transition:all .4s;pointer-events:none}
 .tst.on{transform:translateY(0);opacity:1}
@@ -719,7 +727,7 @@ td:first-child{text-align:left;font-weight:600}
         <div class="cc"><div class="ch"><div><div class="ct">Évolution Cumulative des Encaissements</div><div class="cd">Montants cumulés par année</div></div></div><div style="position:relative;height:230px"><canvas id="cEncCum"></canvas></div></div>
         <div class="cc"><div class="ch"><div><div class="ct">Écart Attendu – Recouvré</div><div class="cd">Montant non recouvré par trimestre</div></div></div><div style="position:relative;height:230px"><canvas id="cEncEcart"></canvas></div></div>
       </div>
-      <div class="tw"><div class="twh"><div class="twt">📋 Tableau des Encaissements par Période</div></div><div style="overflow-x:auto"><table id="tEnc"></table></div></div>
+      <div class="tw tw-wide"><div class="twh" style="display:flex;justify-content:space-between;align-items:center"><div class="twt">📋 Tableau des Encaissements par Période</div><span id="enc-det-note" style="font-size:9.5px;color:var(--muted);font-style:italic;padding-left:10px"></span></div><div style="overflow-x:auto"><table id="tEnc"></table></div></div>
       <!-- TABLEAU DES ARRIÉRÉS -->
       <div class="tw" style="margin-top:18px">
         <div class="twh" style="display:flex;justify-content:space-between;align-items:center">
@@ -1179,10 +1187,10 @@ const PVID_EFF_TOT=[40607,40767,40448,43322,45421];
 
 // ENCAISSEMENTS
 const ENC={
-  periodes:['1T 2024','2T 2024','3T 2024','4T 2024','1T 2025','2T 2025','3T 2025','4T 2025','1T 2026','2T 2026'],
-  attendu: [34351114853,36383397590,35145224062,35592873112,37159140275,38164155663,37189786387,38992411390,48515475598,49902118142],
-  recouvre:[28264412328,28363892368,28082660348,30602387757,30757487071,32615084678,29465022954,28010281799,38346393401,35481523215],
-  an:      [0,0,0,0,1,1,1,1,2,2],
+  periodes:['1T 2024','2T 2024','3T 2024','4T 2024','1T 2025','2T 2025','3T 2025','4T 2025','1T 2026','2T 2026','3T 2026'],
+  attendu: [34351114853,36383397590,35145224062,35592873112,37159140275,38164155663,37189786387,38992411390,48928836652,50613925361,48063332783],
+  recouvre:[28264412328,28363892368,28082660348,30602387757,30757487071,32615084678,29465022954,28010281799,39763586450,39577660914,34300804159],
+  an:      [0,0,0,0,1,1,1,1,2,2,2],
 };
 // ENC_YRS : liste des années présentes dans ENC (dans l'ordre)
 // Chaque année correspond à 4 trimestres consécutifs dans ENC.periodes/attendu/recouvre
@@ -1191,8 +1199,17 @@ const ENC_YRS=['2024','2025','2026'];
 const ENC_TOT={
   attendu2024:141472609617,recouvre2024:115313352801,
   attendu2025:151505493715,recouvre2025:120883876502,
-  attendu2026:98417593740,recouvre2026:73827916616
+  attendu2026:147606094796,recouvre2026:113642051523
 };
+
+// Détail du recouvrement : Date exigible / Hors date exigible (clé = libellé de période de ENC.periodes)
+// Total attendu = aEx + aHors ; Total encaissé = eEx + eHors (égaux à ENC.attendu / ENC.recouvre de la période)
+const ENC_DET={
+  '1T 2026':{aEx:46645506544,aHors:2283330108,eEx:27162792260,eHors:12600794190},
+  '2T 2026':{aEx:48728416959,aHors:1885508402,eEx:28664963688,eHors:10912697226},
+  '3T 2026':{aEx:47454408403,aHors:608924380,eEx:28988611389,eHors:5312192770},
+};
+const ENC_DET_NOTE='Attendu : extraction du 24/11/2026';
 
 // Recalcule ENC_TOT depuis ENC.attendu/recouvre selon ENC_YRS
 function recomputeEncTot(){
@@ -1968,18 +1985,37 @@ function bEncaiss(){
   ],{plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{font:{size:9.5},color:'#374151'}},y:{grid:{color:'rgba(0,0,0,.06)'},ticks:{font:{size:10},callback:v=>v.toFixed(1)+' Mds'}}}});
 
   // ── Tableau — lignes = Trimestres, colonnes = Années (dynamique) ──
+  // Une année dont les trimestres ont un détail dans ENC_DET (date exigible / hors date exigible)
+  // s'affiche sur 7 colonnes ; les autres années sur 3 colonnes (Attendu / Recouvré / Taux).
   const yrGrads=['linear-gradient(135deg,#92400E,#D97706)','linear-gradient(135deg,#0C4A6E,#0891B2)','linear-gradient(135deg,#7C2D12,#EA580C)','linear-gradient(135deg,#4C1D95,#7C3AED)'];
+  const detKeysOf=yr=>Object.keys(ENC_DET).filter(pp=>pp.split(' ')[1]===yr && ENC.periodes.indexOf(pp)>=0);
+  const hasDet=yr=>detKeysOf(yr).length>0;
+  const noteEl=document.getElementById('enc-det-note');
+  if(noteEl) noteEl.textContent=ENC_YRS_F.some(hasDet)?ENC_DET_NOTE:'';
+
   let hd=`<thead><tr><th style="text-align:left;min-width:70px" rowspan="2">Trimestre</th>`;
   ENC_YRS_F.forEach((yr,yi)=>{
     const g=yrGrads[yi%yrGrads.length];
-    hd+=`<th colspan="3" class="henc" style="text-align:center;background:${g}">${yr}</th>`;
+    hd+=`<th colspan="${hasDet(yr)?7:3}" class="henc" style="text-align:center;background:${g}">${yr}</th>`;
   });
   hd+=`</tr><tr>`;
   ENC_YRS_F.forEach((yr,yi)=>{
     const g=yrGrads[yi%yrGrads.length];
-    hd+=`<th class="henc" style="background:${g}">Attendu (FCFA)</th><th class="henc" style="background:${g}">Recouvré (FCFA)</th><th class="henc" style="background:${g}">Taux</th>`;
+    if(hasDet(yr)){
+      const w=`background:${g};line-height:1.35`;
+      hd+=`<th class="henc" style="${w}">Attendu<br>date exigible</th><th class="henc" style="${w}">Attendu<br>hors date exigible</th><th class="henc" style="${w}">Total<br>attendu</th>`;
+      hd+=`<th class="henc" style="${w};border-left:2px solid rgba(255,255,255,.55)">Encaissement<br>date exigible</th><th class="henc" style="${w}">Encaissement<br>hors date exigible</th><th class="henc" style="${w}">Total<br>encaissé</th><th class="henc tx" style="${w}">Taux</th>`;
+    } else {
+      hd+=`<th class="henc" style="background:${g}">Attendu (FCFA)</th><th class="henc" style="background:${g}">Recouvré (FCFA)</th><th class="henc tx" style="background:${g}">Taux</th>`;
+    }
   });
   hd+=`</tr></thead>`;
+
+  const tauxTd=(a,r,bg)=>{
+    const tx=a>0?(r/a*100).toFixed(1):'—';
+    const good=parseFloat(tx)>=76;
+    return `<td class="tx" style="${bg}">${a>0?`<span class="${good?'taux-good':'taux-warn'}">${tx}%</span><div class="progress-bar"><div class="progress-fill" style="width:${Math.min(parseFloat(tx)||0,100)}%;background:${good?'#15803D':'#D97706'}"></div></div>`:'<span style="color:#9CA3AF;font-style:italic">—</span>'}</td>`;
+  };
 
   const trNames=['1T','2T','3T','4T'];
   const bodyRows=trNames.map((t,ti)=>{
@@ -1987,11 +2023,16 @@ function bEncaiss(){
     ENC_YRS_F.forEach((yr,yi)=>{
       const gi=ENC_YRS_IDX[yi]*4+ti;
       const a=ENC.attendu[gi]||0, r=ENC.recouvre[gi]||0;
-      const tx=a>0?(r/a*100).toFixed(1):'—';
-      const cls=parseFloat(tx)>=76?'taux-good':'taux-warn';
       const bg=yi%2===0?'':'background:#F0F9FF';
-      row+=`<td class="ng" style="${bg}">${a>0?FN(a):'—'}</td><td class="nv" style="${bg}">${r>0?FN(r):'—'}</td>`;
-      row+=`<td style="${bg}">${a>0?`<span class="${cls}">${tx}%</span><div class="progress-bar"><div class="progress-fill" style="width:${Math.min(parseFloat(tx)||0,100)}%;background:${parseFloat(tx)>=76?'#15803D':'#D97706'}"></div></div>`:'<span style="color:#9CA3AF;font-style:italic">—</span>'}</td>`;
+      if(hasDet(yr)){
+        const d=ENC_DET[ENC.periodes[gi]];
+        const dv=k=>d?FN(d[k]||0):'—';
+        row+=`<td class="ng" style="${bg}">${dv('aEx')}</td><td class="ng" style="${bg}">${dv('aHors')}</td><td class="ng" style="${bg};font-weight:800">${a>0?FN(a):'—'}</td>`;
+        row+=`<td class="nv" style="${bg};border-left:2px solid #E5E7EB">${dv('eEx')}</td><td class="nv" style="${bg}">${dv('eHors')}</td><td class="nv" style="${bg};font-weight:800">${r>0?FN(r):'—'}</td>`;
+      } else {
+        row+=`<td class="ng" style="${bg}">${a>0?FN(a):'—'}</td><td class="nv" style="${bg}">${r>0?FN(r):'—'}</td>`;
+      }
+      row+=tauxTd(a,r,bg);
     });
     row+=`</tr>`;
     return row;
@@ -1999,10 +2040,17 @@ function bEncaiss(){
 
   // Ligne total
   let totRow=`<tr class="enc-tot"><td style="text-align:left">TOTAL GLOBAL</td>`;
-  ENC_YRS_F.forEach((yr,yi)=>{
+  ENC_YRS_F.forEach(yr=>{
     const totA=ENC_TOT['attendu'+yr]||0, totR=ENC_TOT['recouvre'+yr]||0;
     const tx=totA>0?(totR/totA*100).toFixed(1):'—';
-    totRow+=`<td>${FN(totA)}</td><td>${FN(totR)}</td><td style="color:#FCD116;font-weight:800">${tx==='—'?tx:tx+'%'}</td>`;
+    const txTd=`<td class="tx" style="color:#FCD116;font-weight:800">${tx==='—'?tx:tx+'%'}</td>`;
+    if(hasDet(yr)){
+      const S={aEx:0,aHors:0,eEx:0,eHors:0};
+      detKeysOf(yr).forEach(pp=>['aEx','aHors','eEx','eHors'].forEach(k=>S[k]+=ENC_DET[pp][k]||0));
+      totRow+=`<td>${FN(S.aEx)}</td><td>${FN(S.aHors)}</td><td>${FN(totA)}</td><td style="border-left:2px solid rgba(255,255,255,.55)">${FN(S.eEx)}</td><td>${FN(S.eHors)}</td><td>${FN(totR)}</td>${txTd}`;
+    } else {
+      totRow+=`<td>${FN(totA)}</td><td>${FN(totR)}</td>${txTd}`;
+    }
   });
   totRow+=`</tr>`;
   bodyRows.push(totRow);
@@ -3175,6 +3223,7 @@ function shrinkDataForTab(tab, idx){
     const yr=ENC_YRS[idx];
     delete ENC_TOT['attendu'+yr];
     delete ENC_TOT['recouvre'+yr];
+    Object.keys(ENC_DET).forEach(pp=>{if(pp.endsWith(' '+yr))delete ENC_DET[pp];});
     return;
   }
 
@@ -3316,6 +3365,42 @@ function renderPanel(tab){
         <td style="padding:6px 8px;text-align:right;font-weight:800;color:#14532D;font-size:10px;border-bottom:2px solid #E5E7EB;background:#DCFCE7" id="enc-tot-r-${yi}">${FNi(sr)}</td>
       </tr>`;
     });
+    // Détail Date exigible / Hors date exigible
+    const _detKeys=Object.keys(ENC_DET).filter(p=>ENC.periodes.indexOf(p)>=0).sort((a,b)=>ENC.periodes.indexOf(a)-ENC.periodes.indexOf(b));
+    if(_detKeys.length){
+      const FNd=n=>Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+      const inS=(bd,bg)=>`width:100%;min-width:110px;padding:5px 6px;border:1.5px solid ${bd};border-radius:5px;font-size:10px;font-weight:700;text-align:right;outline:none;background:${bg}`;
+      h+=`<div style="margin-top:18px;font-size:11.5px;font-weight:800;color:#92400E">Détail Date exigible / Hors date exigible <span style="font-weight:600;font-style:italic;color:#6B7280">— ${ENC_DET_NOTE}</span></div>`;
+      h+=`<div style="overflow-x:auto;margin-top:6px"><table style="width:100%;border-collapse:collapse;font-size:11px;min-width:700px"><thead>
+        <tr>
+          <th style="background:#1E3A8A;color:#fff;padding:8px 12px;text-align:left;font-size:10px;min-width:80px" rowspan="2">Période</th>
+          <th style="background:#92400E;color:#fff;padding:8px 10px;text-align:center;font-size:10px" colspan="2">ATTENDU</th>
+          <th style="background:#14532D;color:#fff;padding:8px 10px;text-align:center;font-size:10px" colspan="2">ENCAISSEMENT</th>
+          <th style="background:#065F46;color:#fff;padding:8px 10px;text-align:center;font-size:10px" colspan="2">TOTAUX (auto)</th>
+        </tr>
+        <tr>
+          <th style="background:#D97706;color:#fff;padding:6px 8px;font-size:9px">Date exigible</th>
+          <th style="background:#D97706;color:#fff;padding:6px 8px;font-size:9px">Hors date exigible</th>
+          <th style="background:#15803D;color:#fff;padding:6px 8px;font-size:9px">Date exigible</th>
+          <th style="background:#15803D;color:#fff;padding:6px 8px;font-size:9px">Hors date exigible</th>
+          <th style="background:#047857;color:#FCD116;padding:6px 8px;font-size:9px">Σ Attendu</th>
+          <th style="background:#047857;color:#6EE7A0;padding:6px 8px;font-size:9px">Σ Encaissé</th>
+        </tr></thead><tbody>`;
+      _detKeys.forEach(p=>{
+        const d=ENC_DET[p];
+        const cell=(k,bd,bg)=>`<td style="padding:6px 4px;border-bottom:2px solid #E5E7EB"><input type="number" data-ds="ENC_DET" data-sub="${k}" data-p="${p}" value="${d[k]||0}" style="${inS(bd,bg)}" oninput="encDetLive()"></td>`;
+        h+=`<tr data-det-row="${p}" style="background:#FFF7ED">
+          <td style="padding:10px 12px;font-weight:800;color:#7C2D12;font-size:12px;border-bottom:2px solid #E5E7EB">${p}</td>
+          ${cell('aEx','#D97706','#FFFBEB')}${cell('aHors','#D97706','#FFFBEB')}${cell('eEx','#15803D','#F0FDF4')}${cell('eHors','#15803D','#F0FDF4')}
+          <td class="det-tot-a" style="padding:6px 8px;text-align:right;font-weight:800;color:#92400E;font-size:10px;border-bottom:2px solid #E5E7EB;background:#FEF3C7">${FNd((d.aEx||0)+(d.aHors||0))}</td>
+          <td class="det-tot-e" style="padding:6px 8px;text-align:right;font-weight:800;color:#14532D;font-size:10px;border-bottom:2px solid #E5E7EB;background:#DCFCE7">${FNd((d.eEx||0)+(d.eHors||0))}</td>
+        </tr>`;
+      });
+      h+=`</tbody></table></div>`;
+      h+=`<div style="margin-top:8px;padding:9px 14px;background:#EFF6FF;border-radius:8px;border-left:4px solid #2563EB;font-size:10.5px;color:#1E3A8A;font-weight:700">
+        💡 Pour les trimestres de ce détail, modifiez les 4 colonnes ci-dessus : le Total attendu et le Total encaissé du tableau principal sont alors recalculés à l'application.
+      </div>`;
+    }
     h+=`</tbody></table></div>`;
     h+=`<div style="margin-top:10px;padding:10px 14px;background:linear-gradient(135deg,#FFFBEB,#FEF3C7);border-radius:8px;border-left:4px solid #D97706;font-size:10.5px;color:#92400E;font-weight:700">
       💡 Les totaux annuels se mettent à jour en temps réel lors de la saisie.<br>
@@ -3355,6 +3440,7 @@ function renderPanel(tab){
 // APPLIQUER TOUTES LES DONNÉES (lecture des inputs)
 // ════════════════════════════════════════════════════════
 function applyAllData(){
+  const _detChanged=new Set();
   document.querySelectorAll('.etabpan input[data-ds]').forEach(inp=>{
     const ds=inp.dataset.ds,sub=inp.dataset.sub,i=parseInt(inp.dataset.i);
     const idx2=inp.dataset.idx!==undefined?parseInt(inp.dataset.idx):null;
@@ -3378,12 +3464,15 @@ function applyAllData(){
     else if(ds==='RP_MNT')    RP_MNT[i]=val;
     else if(ds==='DELAIS'){const[b,f]=sub.split('.');DELAIS[b][f][i]=val;}
     else if(ds==='ENC'){if(sub==='periodes')ENC.periodes[i]=val;else ENC[sub][i]=val;}
+    else if(ds==='ENC_DET'){const pp=inp.dataset.p;if(ENC_DET[pp]){if(ENC_DET[pp][sub]!==val)_detChanged.add(pp);ENC_DET[pp][sub]=val;}}
     else if(ds==='EMP_CAT')   EMP_CAT[sub][i]=val;
     else if(ds==='IMMAT')     IMMAT[sub][i]=val;
     else if(ds==='COT')       COT[sub][i]=val;
     else if(ds==='MS')        MS[sub][i]=val;
     else if(ds==='MSD')       MSD[sub][i]=val;
   });
+  // Détail modifié => on resynchronise le total attendu / encaissé de la période concernée
+  _detChanged.forEach(pp=>{const gi=ENC.periodes.indexOf(pp);const d=ENC_DET[pp];if(gi>=0&&d){ENC.attendu[gi]=(d.aEx||0)+(d.aHors||0);ENC.recouvre[gi]=(d.eEx||0)+(d.eHors||0);}});
   recomputeEncTot();
   rebuildYearFilter();
   _rebuildIdxMaps();
@@ -3509,6 +3598,17 @@ function encLiveTotal(yi){
   const er=document.getElementById('enc-tot-r-'+yi);
   if(ea)ea.textContent=FNi(sa);
   if(er)er.textContent=FNi(sr);
+}
+
+// ── Mise à jour live des totaux du détail (éditeur encaissements) ──
+function encDetLive(){
+  const FNi=n=>Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+  document.querySelectorAll('tr[data-det-row]').forEach(tr=>{
+    const v=k=>parseFloat(tr.querySelector(`input[data-sub="${k}"]`)?.value||0)||0;
+    const a=tr.querySelector('.det-tot-a'), e=tr.querySelector('.det-tot-e');
+    if(a)a.textContent=FNi(v('aEx')+v('aHors'));
+    if(e)e.textContent=FNi(v('eEx')+v('eHors'));
+  });
 }
 
 function notify(msg){
